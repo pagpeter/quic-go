@@ -7,8 +7,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/quic-go/quic-go"
-	"github.com/quic-go/quic-go/testutils/simnet"
+	"github.com/pagpeter/quic-go"
+	"github.com/pagpeter/quic-go/testutils/simnet"
 
 	"github.com/stretchr/testify/require"
 )

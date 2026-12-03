@@ -5,8 +5,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/quic-go/quic-go/qlog"
-	"github.com/quic-go/quic-go/qlogwriter"
+	"github.com/pagpeter/quic-go/qlog"
+	"github.com/pagpeter/quic-go/qlogwriter"
 	"github.com/stretchr/testify/require"
 )
 

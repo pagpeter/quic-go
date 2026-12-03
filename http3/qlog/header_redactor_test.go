@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/quic-go/quic-go"
-	quicqlog "github.com/quic-go/quic-go/qlog"
-	"github.com/quic-go/quic-go/qlogwriter"
-	"github.com/quic-go/quic-go/testutils/events"
+	"github.com/pagpeter/quic-go"
+	quicqlog "github.com/pagpeter/quic-go/qlog"
+	"github.com/pagpeter/quic-go/qlogwriter"
+	"github.com/pagpeter/quic-go/testutils/events"
 
 	"github.com/stretchr/testify/require"
 )

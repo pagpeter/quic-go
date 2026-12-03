@@ -61,6 +61,13 @@ type cryptoSetup struct {
 	aead          *updatableAEAD
 	has1RTTSealer bool
 	has1RTTOpener bool
+
+	// clientHello stores the raw ClientHello bytes for TLS fingerprinting
+	clientHello []byte
+	// clientHelloBuf accumulates ClientHello data across fragments
+	clientHelloBuf  []byte
+	clientHelloLen  int  // expected length from header, -1 if not yet known
+	clientHelloDone bool // true once we have the complete ClientHello
 }
 
 var _ CryptoSetup = &cryptoSetup{}
@@ -160,6 +167,8 @@ func newCryptoSetup(
 		logger:        logger,
 		perspective:   perspective,
 		version:       version,
+
+		clientHelloLen: -1, // -1 means length not yet determined
 	}
 }
 
@@ -224,6 +233,14 @@ func (h *cryptoSetup) HandleMessage(data []byte, encLevel protocol.EncryptionLev
 }
 
 func (h *cryptoSetup) handleMessage(data []byte, encLevel protocol.EncryptionLevel) error {
+	// Capture ClientHello for TLS fingerprinting (server-side only)
+	// Data may arrive in fragments, so we need to accumulate it
+	if h.perspective == protocol.PerspectiveServer &&
+		encLevel == protocol.EncryptionInitial &&
+		!h.clientHelloDone {
+		h.accumulateClientHello(data)
+	}
+
 	if err := h.conn.HandleData(encLevel.ToTLSEncryptionLevel(), data); err != nil {
 		return err
 	}
@@ -694,10 +711,44 @@ func (h *cryptoSetup) maybeDrop0RTTKeys() {
 	}
 }
 
+// accumulateClientHello accumulates ClientHello data that may arrive in fragments
+func (h *cryptoSetup) accumulateClientHello(data []byte) {
+	if len(data) == 0 {
+		return
+	}
+
+	// Append data to buffer
+	h.clientHelloBuf = append(h.clientHelloBuf, data...)
+
+	// Check if we have enough data to determine the length
+	if h.clientHelloLen < 0 && len(h.clientHelloBuf) >= 4 {
+		// Check if this is a ClientHello (type 0x01)
+		if h.clientHelloBuf[0] != 0x01 {
+			// Not a ClientHello, clear buffer and mark as done
+			h.clientHelloBuf = nil
+			h.clientHelloDone = true
+			return
+		}
+		// Parse 24-bit length from bytes 1-3
+		h.clientHelloLen = int(h.clientHelloBuf[1])<<16 | int(h.clientHelloBuf[2])<<8 | int(h.clientHelloBuf[3])
+	}
+
+	// Check if we have the complete ClientHello
+	// Total length = 1 (type) + 3 (length field) + length value
+	if h.clientHelloLen >= 0 && len(h.clientHelloBuf) >= 4+h.clientHelloLen {
+		// We have the complete ClientHello
+		h.clientHello = make([]byte, 4+h.clientHelloLen)
+		copy(h.clientHello, h.clientHelloBuf[:4+h.clientHelloLen])
+		h.clientHelloBuf = nil
+		h.clientHelloDone = true
+	}
+}
+
 func (h *cryptoSetup) ConnectionState() ConnectionState {
 	return ConnectionState{
 		ConnectionState: h.conn.ConnectionState(),
 		Used0RTT:        h.used0RTT.Load(),
+		ClientHello:     h.clientHello,
 	}
 }
 

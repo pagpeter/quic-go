@@ -229,6 +229,8 @@ type ConnectionState struct {
 	RequireStreamCreditRelease bool
 	// Used0RTT says if 0-RTT resumption was used.
 	Used0RTT bool
+	// ClientHello contains the raw TLS ClientHello bytes for fingerprinting (server-side only).
+	ClientHello []byte
 	// Version is the QUIC version of the QUIC connection.
 	Version Version
 }

@@ -56,6 +56,10 @@ type receivedPacket struct {
 	ecn protocol.ECN
 
 	info udp.PacketInfo // only valid if the contained IP address is valid
+
+	// Where the packet sat in its UDP datagram, for Config.RecordReceivedPackets.
+	datagramSize  protocol.ByteCount
+	datagramIndex uint8
 }
 
 type receivedPacketWithChecksum struct {
@@ -73,6 +77,9 @@ func (p *receivedPacket) Clone() *receivedPacket {
 		buffer:     p.buffer,
 		ecn:        p.ecn,
 		info:       p.info,
+
+		datagramSize:  p.datagramSize,
+		datagramIndex: p.datagramIndex,
 	}
 }
 
@@ -235,6 +242,8 @@ type Conn struct {
 
 	connStateMutex sync.Mutex
 	connState      ConnectionState
+
+	packetRecorder packetRecorder
 
 	logID     string
 	qlogTrace qlogwriter.Trace
@@ -1068,8 +1077,16 @@ func (c *Conn) handleOnePacket(
 	var counter uint8
 	var lastConnID protocol.ConnectionID
 	data := rp.data
+	// A packet queued for later decryption comes back here on its own.
+	firstPass := rp.datagramSize == 0
+	if firstPass {
+		rp.datagramSize = rp.Size()
+	}
 	p := rp
 	for len(data) > 0 {
+		if firstPass {
+			p.datagramIndex = counter
+		}
 		if counter > 0 {
 			p = *p.Clone()
 			p.data = data
@@ -1243,6 +1260,10 @@ func (c *Conn) handleShortHeaderPacket(
 			})
 		}
 		return false, nil
+	}
+
+	if c.config.RecordReceivedPackets > 0 {
+		c.recordShortHeaderPacket(p, destConnID, pn, pnLen, data)
 	}
 
 	// Only the client can migrate between paths, so only the server receives packets from different addresses.
@@ -1464,6 +1485,10 @@ func (c *Conn) handleLongHeaderPacket(
 			})
 		}
 		return false, nil
+	}
+
+	if c.config.RecordReceivedPackets > 0 {
+		c.recordLongHeaderPacket(p, packet)
 	}
 
 	if err := c.handleUnpackedLongHeaderPacket(packet, p.ecn, p.rcvTime, datagramPayloadChecksum, p.Size()); err != nil {

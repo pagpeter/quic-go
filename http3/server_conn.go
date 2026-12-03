@@ -126,6 +126,7 @@ func (c *RawServerConn) handleRequestStream(str *stateTrackingStream) {
 		contentLength = req.ContentLength
 	}
 	ctx, cancel := context.WithCancel(connCtx)
+	ctx = context.WithValue(ctx, RawHeaderBlockContextKey, req.Context().Value(RawHeaderBlockContextKey))
 	req = req.WithContext(ctx)
 	context.AfterFunc(str.Context(), cancel)
 

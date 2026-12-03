@@ -195,6 +195,11 @@ type Config struct {
 	EnableStreamResetPartialDelivery bool
 
 	Tracer func(ctx context.Context, isClient bool, connID ConnectionID) qlogwriter.Trace
+
+	// RecordReceivedPackets is the number of packets received from the peer
+	// that the connection keeps for Conn.ReceivedPackets, starting with the
+	// first. 0 records nothing.
+	RecordReceivedPackets int
 }
 
 // ClientInfo contains information about an incoming connection attempt.

@@ -124,6 +124,10 @@ var ServerContextKey = &contextKey{"http3-server"}
 // than its string representation.
 var RemoteAddrContextKey = &contextKey{"remote-addr"}
 
+// RawHeaderBlockContextKey is a context key for the request's QPACK-encoded
+// header block, as a []byte.
+var RawHeaderBlockContextKey = &contextKey{"raw-header-block"}
+
 // listener contains info about specific listener added with addListener
 type listener struct {
 	ln   *QUICListener

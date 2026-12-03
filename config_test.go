@@ -114,6 +114,8 @@ func configWithNonZeroNonFunctionFields(t *testing.T) *Config {
 			f.Set(reflect.ValueOf(int64(12)))
 		case "RequireStreamCreditRelease":
 			f.Set(reflect.ValueOf(true))
+		case "RecordReceivedPackets":
+			f.Set(reflect.ValueOf(16))
 		case "StatelessResetKey":
 			f.Set(reflect.ValueOf(&StatelessResetKey{1, 2, 3, 4}))
 		case "KeepAlivePeriod":

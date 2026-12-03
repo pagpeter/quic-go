@@ -50,6 +50,8 @@ type rawConn struct {
 	settings         *Settings
 	receivedSettings chan struct{}
 
+	recorder peerRecorder
+
 	qlogger          qlogwriter.Recorder
 	qloggerMx        sync.Mutex
 	qloggerProducers int // the open connection, and goroutines and calls that may produce qlog events
@@ -90,7 +92,11 @@ func (c *rawConn) ReadRequestHeader(r io.Reader, hf *headersFrame, fields *[]qpa
 	if err != nil {
 		return nil, err
 	}
-	return requestFromHeaders(c.decoder.Decode(b), c.maxFieldSectionSize, fields)
+	req, err := requestFromHeaders(c.decoder.Decode(b), c.maxFieldSectionSize, fields)
+	if req != nil {
+		req = req.WithContext(context.WithValue(req.Context(), RawHeaderBlockContextKey, b))
+	}
+	return req, err
 }
 
 // ReadResponseHeader reads and decodes the response header section of hf from r.
@@ -246,6 +252,7 @@ func (c *rawConn) handleUnidirectionalStream(str *quic.ReceiveStream, isServer b
 		}
 		return
 	}
+	c.recorder.uniStream(str.StreamID(), streamType)
 	if c.qlogger != nil {
 		c.qlogger.RecordEvent(qlog.StreamTypeSet{
 			Initiator:       qlog.InitiatorRemote,
@@ -291,7 +298,7 @@ func (c *rawConn) handleUnidirectionalStream(str *quic.ReceiveStream, isServer b
 }
 
 func (c *rawConn) handleControlStream(str *quic.ReceiveStream) {
-	fp := &frameParser{closeConn: c.conn.CloseWithError, r: str, streamID: str.StreamID()}
+	fp := &frameParser{closeConn: c.conn.CloseWithError, r: c.recorder.recordControlStream(str), streamID: str.StreamID()}
 	f, err := fp.ParseNext(c.qlogger)
 	if err != nil {
 		if errors.Is(err, errPriorityUpdateForPush) {
